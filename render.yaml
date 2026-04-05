@@ -1,0 +1,13 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# After pushing to GitHub: Dashboard → New → Blueprint → select this repo, or New → Static Site with the same settings.
+
+services:
+  - type: web
+    name: video-connect
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist/vc/browser
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
