@@ -1,0 +1,248 @@
+<div class="meet-app" [class.meet-app--in-call]="isCallActive">
+  <header class="meet-header">
+    <div class="meet-header__brand">
+      <div class="meet-logo" aria-hidden="true">
+        <lucide-icon name="video" [size]="22" [strokeWidth]="2" class="meet-logo__icon"></lucide-icon>
+      </div>
+      <div class="meet-header__titles">
+        <span class="meet-header__title">Video Connect</span>
+        <span class="meet-header__subtitle">Peer-to-peer calls</span>
+      </div>
+    </div>
+
+    <div class="meet-id-chip" *ngIf="myId">
+      <div class="meet-id-chip__text">
+        <span class="meet-id-chip__label">Your meeting ID</span>
+        <span class="meet-id-chip__value" [attr.title]="myId">{{ myId }}</span>
+      </div>
+      <button
+        type="button"
+        class="meet-id-chip__copy"
+        (click)="copyMyId()"
+        [attr.aria-label]="copyFeedback ? 'Copied' : 'Copy meeting ID'"
+      >
+        <lucide-icon *ngIf="!copyFeedback" name="copy" [size]="18" [strokeWidth]="2"></lucide-icon>
+        <lucide-icon *ngIf="copyFeedback" name="check" [size]="18" [strokeWidth]="2"></lucide-icon>
+      </button>
+    </div>
+  </header>
+
+  <main class="meet-main">
+    <!-- Lobby -->
+    <section class="meet-lobby" *ngIf="!isCallActive && !isIncomingCall" aria-label="Start a call">
+      <div class="meet-card meet-card--lobby">
+        <div class="meet-card__visual">
+          <lucide-icon name="video" [size]="36" [strokeWidth]="1.75" class="meet-card__visual-icon"></lucide-icon>
+        </div>
+        <h1 class="meet-card__heading">Ready to join?</h1>
+        <p class="meet-card__lede">Enter the other person’s Peer ID. They can copy theirs from the header above.</p>
+
+        <div class="meet-field">
+          <label class="meet-field__label" for="remote-peer-id">Peer ID</label>
+          <input
+            id="remote-peer-id"
+            class="meet-field__input"
+            [(ngModel)]="remotePeerId"
+            (ngModelChange)="dialError = ''"
+            placeholder="e.g. abc7-def0-ghi2"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <p class="meet-form-error" *ngIf="dialError" role="alert">{{ dialError }}</p>
+
+        <button type="button" class="meet-btn meet-btn--primary meet-btn--block" (click)="call()">
+          <lucide-icon name="phone" [size]="20" [strokeWidth]="2"></lucide-icon>
+          <span>Start call</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Incoming -->
+    <section class="meet-incoming" *ngIf="isIncomingCall" aria-label="Incoming call">
+      <div class="meet-card meet-card--incoming">
+        <div class="meet-incoming__pulse" aria-hidden="true"></div>
+        <div class="meet-incoming__avatar">
+          <lucide-icon name="phone-incoming" [size]="40" [strokeWidth]="1.75"></lucide-icon>
+        </div>
+        <h2 class="meet-card__heading">Incoming call</h2>
+        <p class="meet-card__lede" *ngIf="!incomingCallerId">Someone is connecting to you.</p>
+        <p class="meet-card__lede meet-card__lede--mono" *ngIf="incomingCallerId">
+          <span class="meet-card__lede-label">From</span>
+          {{ incomingCallerId }}
+        </p>
+        <p class="meet-form-error" *ngIf="dialError" role="alert">{{ dialError }}</p>
+        <div class="meet-incoming__actions">
+          <button type="button" class="meet-btn meet-btn--danger meet-btn--pill" (click)="rejectCall()">
+            <lucide-icon name="x" [size]="22" [strokeWidth]="2"></lucide-icon>
+            <span>Decline</span>
+          </button>
+          <button type="button" class="meet-btn meet-btn--primary meet-btn--pill" (click)="acceptCall()">
+            <lucide-icon name="phone" [size]="22" [strokeWidth]="2"></lucide-icon>
+            <span>Accept</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active call -->
+    <section class="meet-room" *ngIf="isCallActive" aria-label="Active call">
+      <div
+        class="meet-chat-backdrop"
+        *ngIf="!chatSidebarVisible && chatDrawerOpen"
+        (click)="closeChatDrawer()"
+        aria-hidden="true"
+      ></div>
+
+      <div class="meet-room__layout">
+        <div class="meet-room__stage">
+          <video #remoteVideo class="meet-room__remote" autoplay playsinline></video>
+
+          <div class="meet-room__overlay">
+            <div class="meet-room__hud">
+              <div class="meet-badge meet-badge--live">
+                <span class="meet-badge__dot" aria-hidden="true"></span>
+                Live
+              </div>
+              <div class="meet-room__meta">
+                <span class="meet-room__peer-label">Connected with</span>
+                <span class="meet-room__peer-id">{{ remotePeerId || 'Guest' }}</span>
+              </div>
+              <div class="meet-room__timer-row">
+                <span class="meet-room__timer">{{ callDuration }}</span>
+                <div class="meet-quality" [ngStyle]="{ color: qualityColor }">
+                  <lucide-icon
+                    [name]="qualityIconName"
+                    [size]="16"
+                    [strokeWidth]="2"
+                    [color]="qualityColor"
+                  ></lucide-icon>
+                  <span class="meet-quality__text">{{ connectionQuality }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="meet-pip">
+            <video #myVideo class="meet-pip__video" autoplay muted playsinline></video>
+            <div class="meet-pip__camera-off" *ngIf="isCameraOff">
+              <lucide-icon name="video-off" [size]="28" [strokeWidth]="2"></lucide-icon>
+              <span>Camera off</span>
+            </div>
+          </div>
+
+          <nav class="meet-toolbar" aria-label="Call controls">
+            <div class="meet-toolbar__inner">
+              <div class="meet-toolbar__group">
+                <button
+                  type="button"
+                  class="meet-tool meet-tool--chat"
+                  *ngIf="!chatSidebarVisible"
+                  (click)="openChatDrawer()"
+                  aria-label="Open chat"
+                >
+                  <lucide-icon name="message-square" [size]="22" [strokeWidth]="2"></lucide-icon>
+                  <span class="meet-tool__badge" *ngIf="unreadChatCount > 0">{{ unreadChatCount }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="meet-tool"
+                  [class.meet-tool--active]="isMuted"
+                  (click)="toggleMute()"
+                  [attr.aria-pressed]="isMuted"
+                  [attr.aria-label]="isMuted ? 'Unmute microphone' : 'Mute microphone'"
+                >
+                  <lucide-icon *ngIf="!isMuted" name="mic" [size]="22" [strokeWidth]="2"></lucide-icon>
+                  <lucide-icon *ngIf="isMuted" name="mic-off" [size]="22" [strokeWidth]="2"></lucide-icon>
+                </button>
+                <button
+                  type="button"
+                  class="meet-tool"
+                  [class.meet-tool--active]="isCameraOff"
+                  (click)="toggleCamera()"
+                  [attr.aria-pressed]="isCameraOff"
+                  [attr.aria-label]="isCameraOff ? 'Turn camera on' : 'Turn camera off'"
+                >
+                  <lucide-icon *ngIf="!isCameraOff" name="video" [size]="22" [strokeWidth]="2"></lucide-icon>
+                  <lucide-icon *ngIf="isCameraOff" name="video-off" [size]="22" [strokeWidth]="2"></lucide-icon>
+                </button>
+                <button
+                  type="button"
+                  class="meet-tool"
+                  (click)="switchCamera()"
+                  aria-label="Switch camera"
+                >
+                  <lucide-icon name="refresh-cw" [size]="22" [strokeWidth]="2"></lucide-icon>
+                </button>
+              </div>
+              <div class="meet-toolbar__divider" aria-hidden="true"></div>
+              <div class="meet-toolbar__group meet-toolbar__group--hangup">
+                <button
+                  type="button"
+                  class="meet-tool meet-tool--hangup"
+                  (click)="endCall()"
+                  aria-label="End call"
+                >
+                  <lucide-icon name="phone-off" [size]="22" [strokeWidth]="2"></lucide-icon>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <aside
+          *ngIf="chatSidebarVisible || chatDrawerOpen"
+          class="meet-chat"
+          [class.meet-chat--desktop]="chatSidebarVisible"
+          aria-label="In-call chat"
+        >
+          <div class="meet-chat__head">
+            <h2 class="meet-chat__title">Chat</h2>
+            <button
+              type="button"
+              class="meet-chat__close"
+              *ngIf="!chatSidebarVisible"
+              (click)="closeChatDrawer()"
+              aria-label="Close chat"
+            >
+              <lucide-icon name="x" [size]="20" [strokeWidth]="2"></lucide-icon>
+            </button>
+          </div>
+          <div
+            class="meet-chat__messages"
+            #chatScroll
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+          >
+            <p *ngIf="chatMessages.length === 0" class="meet-chat__empty">No messages yet. Say hello.</p>
+            <div
+              *ngFor="let m of chatMessages"
+              class="meet-chat__bubble"
+              [class.meet-chat__bubble--own]="m.own"
+            >
+              <span class="meet-chat__bubble-meta">{{ formatChatTime(m.at) }}</span>
+              <p class="meet-chat__bubble-text">{{ m.text }}</p>
+            </div>
+          </div>
+          <div class="meet-chat__composer">
+            <input
+              type="text"
+              class="meet-chat__input"
+              [(ngModel)]="chatDraft"
+              (keydown)="sendChatFromInput($event)"
+              placeholder="Send a message…"
+              maxlength="4000"
+              aria-label="Chat message"
+            />
+            <button type="button" class="meet-chat__send" (click)="submitChat()" aria-label="Send message">
+              <lucide-icon name="send" [size]="20" [strokeWidth]="2"></lucide-icon>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
